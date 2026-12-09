@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI สร้างสื่อและงานนำเสนอ | Workshop 03</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600&family=Prompt:wght@400;500;600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060a1c;
+  --ink:#eef2ff;
+  --ink-2:rgba(226,232,255,.78);
+  --ink-3:rgba(200,210,245,.55);
+  --cyan:#38bdf8;
+  --indigo:#818cf8;
+  --violet:#c084fc;
+  --emerald:#34d399;
+  --rose:#fb7185;
+  --amber:#fbbf24;
+  --glass:linear-gradient(140deg,rgba(255,255,255,.11),rgba(255,255,255,.035));
+  --line:rgba(255,255,255,.15);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --th:'IBM Plex Sans Thai','Prompt',system-ui,sans-serif;
+  --hd:'Prompt','IBM Plex Sans Thai',system-ui,sans-serif;
+  --num:'Inter','Prompt',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--th)}
+body{-webkit-font-smoothing:antialiased}
+
+/* ---------- Ambient background ---------- */
+.ambient{position:fixed;inset:0;overflow:hidden;z-index:0;
+  background:radial-gradient(1200px 800px at 15% 10%,#13204a 0%,transparent 60%),
+             radial-gradient(1000px 700px at 90% 90%,#1d1546 0%,transparent 60%),var(--bg)}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.55;animation:drift 22s ease-in-out infinite alternate}
+.orb.o1{width:620px;height:620px;background:#0ea5e9;left:-120px;top:-140px}
+.orb.o2{width:560px;height:560px;background:#6366f1;right:-120px;bottom:-160px;animation-delay:-8s}
+.orb.o3{width:420px;height:420px;background:#a855f7;left:45%;top:55%;opacity:.32;animation-delay:-14s}
+@keyframes drift{0%{transform:translate(0,0) scale(1)}50%{transform:translate(80px,40px) scale(1.08)}100%{transform:translate(-40px,90px) scale(.95)}}
+.gridlines{position:absolute;inset:0;
+  background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+  background-size:64px 64px;mask-image:radial-gradient(circle at 50% 45%,#000 0%,transparent 75%)}
+
+/* ---------- Stage 16:9 ---------- */
+.stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;transform:translate(-50%,-50%);z-index:1}
+.slide{position:absolute;inset:0;padding:84px 112px 130px;display:flex;flex-direction:column;
+  opacity:0;transform:translateX(90px) scale(.985);filter:blur(8px);pointer-events:none;
+  transition:opacity .75s var(--ease),transform 1s var(--ease),filter .75s var(--ease)}
+.slide.prev{transform:translateX(-90px) scale(.985)}
+.slide.active{opacity:1;transform:none;filter:none;pointer-events:auto}
+.slide [data-r]{opacity:0;transform:translateY(30px);filter:blur(6px);
+  transition:opacity .8s var(--ease),transform .9s var(--ease),filter .8s var(--ease);
+  transition-delay:calc(var(--d,0) * 90ms + 200ms)}
+.slide.active [data-r]{opacity:1;transform:none;filter:none}
+
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:28px;
+  backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);
+  box-shadow:0 30px 70px -30px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.18)}
+
+/* ---------- Typography ---------- */
+.kicker{display:inline-flex;align-items:center;gap:14px;font:600 20px/1 var(--num);letter-spacing:.22em;text-transform:uppercase;color:var(--cyan)}
+.kicker::before{content:"";width:44px;height:2px;background:linear-gradient(90deg,var(--cyan),transparent)}
+h1,h2{font-family:var(--hd);font-weight:600;letter-spacing:-.01em}
+h2{font-size:60px;line-height:1.18;margin-top:18px;max-width:1240px}
+.grad{background:linear-gradient(100deg,#7dd3fc 0%,#a5b4fc 45%,#e9d5ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:40px}
+.stats{display:flex;gap:18px;flex-shrink:0}
+.stat{padding:20px 28px;min-width:200px;border-radius:22px}
+.stat .n{font:800 64px/1 var(--num);letter-spacing:-.03em}
+.stat .l{font-size:19px;color:var(--ink-2);margin-top:8px;line-height:1.35}
+.body{flex:1;margin-top:44px;min-height:0}
+.body.center{display:flex;flex-direction:column;justify-content:center}
+
+/* ---------- Chrome ---------- */
+.watermark{position:absolute;left:30px;bottom:22px;z-index:20;font:400 15px/1 var(--th);color:rgba(226,232,255,.55);letter-spacing:.02em;pointer-events:none}
+.progress{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.06);z-index:20}
+.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--indigo),var(--violet));box-shadow:0 0 18px var(--cyan);transition:width .8s var(--ease)}
+.controls{position:absolute;right:34px;bottom:22px;z-index:20;display:flex;align-items:center;gap:10px}
+.controls .count{font:600 18px/1 var(--num);color:var(--ink-2);margin-right:10px;letter-spacing:.08em}
+.controls .count b{color:var(--ink)}
+.btn{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;cursor:pointer;color:var(--ink);
+  background:rgba(255,255,255,.07);border:1px solid var(--line);backdrop-filter:blur(14px);transition:transform .2s,background .2s}
+.btn:hover{background:rgba(255,255,255,.16);transform:translateY(-2px)}
+.btn:active{transform:translateY(0) scale(.96)}
+.btn svg{width:22px;height:22px}
+.dots{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);display:flex;gap:10px;z-index:20}
+.dots button{width:10px;height:10px;border-radius:99px;border:0;background:rgba(255,255,255,.25);cursor:pointer;transition:width .4s var(--ease),background .3s}
+.dots button.on{width:38px;background:linear-gradient(90deg,var(--cyan),var(--violet))}
+
+.notes{position:fixed;left:50%;bottom:18px;transform:translate(-50%,140%);width:min(980px,92vw);z-index:50;
+  padding:22px 28px 24px;border-radius:22px;background:rgba(10,15,38,.82);border:1px solid var(--line);
+  backdrop-filter:blur(24px);box-shadow:0 30px 80px rgba(0,0,0,.6);transition:transform .55s var(--ease)}
+.notes.open{transform:translate(-50%,0)}
+.notes h4{font:600 13px/1 var(--num);letter-spacing:.2em;color:var(--cyan);text-transform:uppercase;margin-bottom:12px;display:flex;justify-content:space-between}
+.notes h4 span{color:var(--ink-3)}
+.notes p{font-size:17px;line-height:1.75;color:var(--ink-2)}
+.hint{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:60;padding:10px 18px;border-radius:99px;font-size:14px;color:var(--ink-2);
+  background:rgba(10,15,38,.7);border:1px solid var(--line);backdrop-filter:blur(12px);transition:opacity .8s}
+.hint kbd{font-family:var(--num);font-size:12px;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.12);margin:0 2px}
+.note{display:none}
+
+/* ---------- Slide 1 ---------- */
+.s1{display:grid;grid-template-columns:1fr 820px;gap:70px;align-items:center;height:100%}
+.badge{display:inline-flex;align-items:center;gap:12px;padding:12px 22px;border-radius:99px;font-size:20px;color:var(--ink-2)}
+.badge .pulse{width:10px;height:10px;border-radius:50%;background:var(--emerald);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:ping 2s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 14px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+.s1 h1{font-size:82px;line-height:1.16;margin:30px 0 26px}
+.points{display:flex;flex-direction:column;gap:14px;margin-top:34px}
+.point{display:flex;gap:20px;align-items:flex-start;padding:20px 24px;border-radius:22px}
+.point .ic{flex-shrink:0;width:52px;height:52px;border-radius:15px;display:grid;place-items:center}
+.point .ic svg{width:26px;height:26px}
+.point b{display:block;font:600 22px/1.3 var(--hd);margin-bottom:4px}
+.point span{font-size:19px;line-height:1.55;color:var(--ink-2)}
+.tint-c{background:rgba(56,189,248,.16);color:var(--cyan)}
+.tint-i{background:rgba(129,140,248,.18);color:var(--indigo)}
+.tint-v{background:rgba(192,132,252,.18);color:var(--violet)}
+.tint-e{background:rgba(52,211,153,.16);color:var(--emerald)}
+.tint-r{background:rgba(251,113,133,.16);color:var(--rose)}
+.tint-a{background:rgba(251,191,36,.16);color:var(--amber)}
+
+.flow{position:relative;height:500px;padding:40px;border-radius:36px;display:flex;align-items:center;justify-content:space-between}
+.pdf{position:relative;width:170px;height:220px;flex-shrink:0}
+.pdf .pg{position:absolute;inset:0;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid var(--line);padding:22px 18px}
+.pdf .pg:nth-child(1){transform:translate(-18px,-16px) rotate(-8deg);opacity:.45}
+.pdf .pg:nth-child(2){transform:translate(-8px,-6px) rotate(-3deg);opacity:.7}
+.pdf .pg:nth-child(3){background:rgba(255,255,255,.13)}
+.pdf .tag{display:inline-block;font:700 14px/1 var(--num);padding:6px 10px;border-radius:8px;background:var(--rose);color:#fff;margin-bottom:16px}
+.ln{height:7px;border-radius:9px;background:rgba(255,255,255,.22);margin-bottom:9px}
+.wire{flex:1;height:2px;margin:0 14px;position:relative;background:linear-gradient(90deg,rgba(255,255,255,.08),rgba(125,211,252,.55),rgba(255,255,255,.08))}
+.wire::after{content:"";position:absolute;top:-4px;left:0;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 16px 4px var(--cyan);animation:run 2.4s linear infinite}
+.wire.w2::after{animation-delay:1.2s;box-shadow:0 0 16px 4px var(--violet)}
+@keyframes run{0%{left:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{left:calc(100% - 10px);opacity:0}}
+.core{position:relative;width:170px;height:170px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
+.core::before{content:"";position:absolute;inset:0;border-radius:50%;padding:3px;
+  background:conic-gradient(from 0deg,var(--cyan),var(--indigo),var(--violet),var(--cyan));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin 6s linear infinite}
+.core::after{content:"";position:absolute;inset:18px;border-radius:50%;background:radial-gradient(circle,rgba(125,211,252,.35),rgba(99,102,241,.12) 60%,transparent 70%);filter:blur(4px);animation:breathe 3s ease-in-out infinite}
+.core span{position:relative;z-index:2;font:800 54px/1 var(--num);background:linear-gradient(120deg,#fff,#a5b4fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes breathe{50%{transform:scale(1.12);opacity:.7}}
+.mini{width:250px;aspect-ratio:16/9;border-radius:16px;padding:20px;flex-shrink:0;display:flex;flex-direction:column;justify-content:space-between;
+  background:linear-gradient(140deg,rgba(255,255,255,.18),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.3);box-shadow:0 0 60px -10px rgba(129,140,248,.6)}
+.mini .t{height:14px;width:70%;border-radius:9px;background:linear-gradient(90deg,#7dd3fc,#c4b5fd)}
+.mini .ics{display:flex;gap:14px}
+.mini .ics i{width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2)}
+.flow .cap{position:absolute;bottom:34px;font:600 15px/1 var(--num);letter-spacing:.2em;color:var(--ink-3);text-transform:uppercase}
+.s1 .stats{margin-top:26px}
+.s1 .stat{flex:1}
+
+/* ---------- Slide 2 ---------- */
+.s2{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:28px;height:100%}
+.cmp{padding:30px;display:flex;flex-direction:column;gap:22px}
+.chip{align-self:flex-start;display:inline-flex;align-items:center;gap:10px;padding:9px 16px;border-radius:99px;font:600 18px/1 var(--hd)}
+.chip svg{width:18px;height:18px}
+.frame{aspect-ratio:16/9;border-radius:18px;padding:20px;border:1px solid var(--line);background:rgba(0,0,0,.18);position:relative;overflow:hidden}
+.bad .frame{border-color:rgba(251,113,133,.35)}
+.bad .frame .ln{height:6px;margin-bottom:7px;background:rgba(255,255,255,.2)}
+.bad .frame .ln:nth-child(odd){width:96%}
+.good .frame{border-color:rgba(52,211,153,.45);box-shadow:0 0 50px -15px rgba(52,211,153,.5);display:flex;flex-direction:column;justify-content:center;gap:22px;padding:28px}
+.good .frame .t{height:18px;width:62%;border-radius:9px;background:linear-gradient(90deg,#6ee7b7,#7dd3fc)}
+.good .frame .ics{display:flex;gap:18px}
+.good .frame .ics i{width:58px;height:58px;border-radius:50%;border:2px solid rgba(110,231,183,.6);background:rgba(110,231,183,.1)}
+.cmp .verdict{display:flex;flex-direction:column;gap:12px;font-size:20px;color:var(--ink-2)}
+.cmp .verdict div{display:flex;gap:12px;align-items:center}
+.cmp .verdict svg{width:22px;height:22px;flex-shrink:0}
+.list5{padding:30px 32px;display:flex;flex-direction:column;gap:6px}
+.list5 h3{font:600 24px/1.3 var(--hd);margin-bottom:10px;color:var(--ink)}
+.li{display:flex;gap:18px;align-items:flex-start;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.li:last-child{border-bottom:0}
+.li .no{flex-shrink:0;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font:700 18px/1 var(--num);background:rgba(56,189,248,.14);color:var(--cyan)}
+.li b{display:block;font:600 21px/1.3 var(--hd)}
+.li span{font-size:17px;line-height:1.5;color:var(--ink-2)}
+
+/* ---------- Slide 3 ---------- */
+.roles{display:flex;flex-wrap:wrap;gap:12px}
+.role{display:inline-flex;align-items:center;gap:10px;padding:11px 18px;border-radius:99px;font-size:19px;color:var(--ink-2)}
+.role svg{width:18px;height:18px;color:var(--cyan)}
+.roles .lbl{font:600 15px/1 var(--num);letter-spacing:.18em;color:var(--ink-3);text-transform:uppercase;align-self:center;margin-right:8px}
+.pipe{position:relative;margin-top:64px;display:grid;grid-template-columns:repeat(7,1fr)}
+.pipe .rail{position:absolute;left:7%;right:7%;top:46px;height:3px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
+.pipe .rail i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--cyan),var(--indigo),var(--violet));box-shadow:0 0 14px var(--cyan);transition:width .7s var(--ease)}
+.step{position:relative;display:flex;flex-direction:column;align-items:center;gap:16px;cursor:pointer;background:none;border:0;color:inherit;font:inherit}
+.step .dot{width:94px;height:94px;border-radius:50%;display:grid;place-items:center;font:800 34px/1 var(--num);
+  background:rgba(14,20,48,.75);border:1px solid var(--line);backdrop-filter:blur(14px);transition:all .45s var(--ease)}
+.step .nm{font:500 21px/1.3 var(--hd);color:var(--ink-2);text-align:center;transition:color .3s}
+.step .hm{position:absolute;top:-18px;right:calc(50% - 72px);font:600 13px/1 var(--hd);padding:6px 10px;border-radius:99px;background:rgba(251,191,36,.18);color:var(--amber);border:1px solid rgba(251,191,36,.35);z-index:2}
+.step.done .dot{border-color:rgba(125,211,252,.5);color:#bae6fd}
+.step.on .dot{transform:scale(1.12);color:#fff;border-color:transparent;
+  background:linear-gradient(140deg,#0ea5e9,#6366f1 60%,#a855f7);box-shadow:0 0 0 8px rgba(99,102,241,.15),0 0 50px rgba(99,102,241,.7)}
+.step.on .nm{color:#fff}
+.step:hover .dot{transform:translateY(-3px)}
+.step.on:hover .dot{transform:scale(1.12) translateY(-3px)}
+.s3low{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:24px;margin-top:60px}
+.detail{padding:30px 34px;display:flex;gap:28px;align-items:center;min-height:240px}
+.detail .big{font:800 120px/1 var(--num);background:linear-gradient(160deg,#7dd3fc,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent;min-width:110px;text-align:center}
+.detail h3{font:600 30px/1.3 var(--hd);margin-bottom:10px}
+.detail p{font-size:21px;line-height:1.6;color:var(--ink-2)}
+.detail .fade{animation:fadeUp .5s var(--ease)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.grp{padding:28px 30px}
+.grp .range{font:700 16px/1 var(--num);letter-spacing:.16em;color:var(--cyan);text-transform:uppercase}
+.grp.g2 .range{color:var(--amber)}
+.grp h3{font:600 25px/1.3 var(--hd);margin:14px 0 10px}
+.grp p{font-size:18px;line-height:1.6;color:var(--ink-2)}
+
+/* ---------- Slide 4 ---------- */
+.bento{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:24px;height:100%}
+.bx{padding:28px 32px;display:grid;grid-template-columns:330px 1fr;gap:32px;align-items:center;transition:transform .3s var(--ease),border-color .3s}
+.bx:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.28)}
+.bx .vis{height:100%;max-height:250px;border-radius:20px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.1);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.bx .tx .tg{font:700 15px/1 var(--num);letter-spacing:.18em;color:var(--cyan);text-transform:uppercase}
+.bx h3{font:600 28px/1.3 var(--hd);margin:12px 0 12px}
+.bx p{font-size:19px;line-height:1.6;color:var(--ink-2)}
+.v1{flex-direction:column;gap:8px}
+.v1 .one{font:800 92px/1 var(--num);background:linear-gradient(160deg,#fff,#7dd3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.v1 .sub{font:500 19px/1 var(--hd);color:var(--ink-2)}
+.v2{flex-direction:column;align-items:flex-start !important;padding:26px 30px;gap:14px}
+.v2 .a{font:700 54px/1 var(--hd);color:#fff}
+.v2 .b{font:500 26px/1 var(--hd);color:var(--ink-2)}
+.v2 .c{font:400 16px/1 var(--hd);color:var(--ink-3)}
+.v2 .eye{position:absolute;right:22px;top:22px;width:40px;height:40px;color:var(--cyan);opacity:.8}
+.v3{gap:20px;padding:20px}
+.v3 .side{flex:1;height:100%;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;position:relative}
+.v3 .ok{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.3)}
+.v3 .no{background:rgba(251,113,133,.06);border:1px dashed rgba(251,113,133,.35)}
+.hub{position:relative;width:110px;height:110px}
+.hub i{position:absolute;width:24px;height:24px;border-radius:50%;background:rgba(110,231,183,.25);border:2px solid #6ee7b7}
+.hub i.c{left:41px;top:41px;width:28px;height:28px;background:#34d399;box-shadow:0 0 18px #34d399}
+.hub i:nth-child(3){left:0;top:0}.hub i:nth-child(4){right:0;top:0}.hub i:nth-child(5){left:0;bottom:0}.hub i:nth-child(6){right:0;bottom:0}
+.hub svg{position:absolute;inset:0;width:110px;height:110px}
+.clutter{position:relative;width:110px;height:110px;opacity:.6}
+.clutter i{position:absolute;border-radius:8px;background:rgba(251,113,133,.25)}
+.v3 .mk{font:600 15px/1 var(--hd)}
+.v3 .ok .mk{color:var(--emerald)}.v3 .no .mk{color:var(--rose)}
+.v4{flex-direction:column;gap:22px;padding:24px}
+.sw{display:flex;gap:12px}
+.sw i{width:62px;height:62px;border-radius:16px;box-shadow:0 10px 30px -8px currentColor}
+.audit{display:flex;flex-direction:column;gap:10px;width:100%}
+.audit div{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.06);font-size:16px;color:var(--ink-2)}
+.audit svg{width:18px;height:18px;color:var(--emerald);flex-shrink:0}
+
+/* ---------- Slide 5 ---------- */
+.s5{display:grid;grid-template-columns:1.12fr 1fr;gap:28px;height:100%}
+.check{padding:30px 34px;display:flex;flex-direction:column}
+.check .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.check .top h3{font:600 27px/1.3 var(--hd)}
+.check .top p{font-size:17px;color:var(--ink-3);margin-top:6px}
+.ring{position:relative;width:104px;height:104px;flex-shrink:0}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9}
+.ring .bg{stroke:rgba(255,255,255,.1)}
+.ring .fg{stroke:url(#rg);stroke-linecap:round;transition:stroke-dashoffset .6s var(--ease)}
+.ring .v{position:absolute;inset:0;display:grid;place-items:center;font:800 26px/1 var(--num)}
+.ci{display:flex;align-items:center;gap:18px;padding:14px 18px;margin-top:10px;border-radius:16px;cursor:pointer;text-align:left;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:var(--ink);font:inherit;transition:all .3s var(--ease)}
+.ci:hover{background:rgba(255,255,255,.08);transform:translateX(4px)}
+.ci .bx2{width:34px;height:34px;border-radius:10px;border:2px solid rgba(255,255,255,.3);display:grid;place-items:center;flex-shrink:0;transition:all .3s var(--ease)}
+.ci .bx2 svg{width:20px;height:20px;opacity:0;transform:scale(.4);transition:all .3s var(--ease);color:#04221a}
+.ci span{font-size:20px;line-height:1.45}
+.ci.done{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.35)}
+.ci.done .bx2{background:#34d399;border-color:#34d399;box-shadow:0 0 18px rgba(52,211,153,.6)}
+.ci.done .bx2 svg{opacity:1;transform:none}
+.rcol{display:flex;flex-direction:column;gap:24px}
+.task{padding:28px 30px}
+.task .tg{font:700 15px/1 var(--num);letter-spacing:.18em;color:var(--cyan);text-transform:uppercase}
+.task h3{font:600 25px/1.35 var(--hd);margin:12px 0 18px}
+.chain{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}
+.chain span{padding:8px 11px;border-radius:12px;font-size:16px;white-space:nowrap;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.chain span.end{background:linear-gradient(120deg,rgba(14,165,233,.35),rgba(168,85,247,.35));border-color:rgba(196,181,253,.5);color:#fff}
+.chain svg{width:16px;height:16px;color:var(--ink-3)}
+.r2{display:grid;grid-template-columns:1.25fr 1fr;gap:24px;flex:1}
+.warn{padding:26px 28px;border-color:rgba(251,191,36,.3)}
+.mic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;margin-bottom:16px}
+.mic svg{width:24px;height:24px}
+.warn h4{font:600 22px/1.35 var(--hd);margin-bottom:8px}
+.warn p{font-size:17px;line-height:1.6;color:var(--ink-2)}
+.wpm{padding:26px 28px;display:flex;flex-direction:column;justify-content:center}
+.wpm .n{font:800 84px/1 var(--num);letter-spacing:-.03em}
+.wpm .u{font:600 20px/1.3 var(--hd);margin-top:6px}
+.wpm p{font-size:15px;line-height:1.5;color:var(--ink-3);margin-top:10px}
+
+/* ---------- Slide 6 ---------- */
+.pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.pl{position:relative;padding:52px 40px 52px;overflow:hidden;transition:transform .35s var(--ease)}
+.pl:hover{transform:translateY(-4px)}
+.pl .glow{position:absolute;width:260px;height:260px;border-radius:50%;filter:blur(70px);opacity:.45;top:-90px;right:-70px}
+.pl .no{position:relative;font:800 96px/1 var(--num);letter-spacing:-.04em;opacity:.95}
+.pl .ic{position:absolute;top:44px;right:36px;width:62px;height:62px;border-radius:18px;display:grid;place-items:center}
+.pl .ic svg{width:30px;height:30px}
+.pl h3{position:relative;font:600 32px/1.3 var(--hd);margin:26px 0 16px}
+.pl p{position:relative;font-size:23px;line-height:1.65;color:var(--ink-2)}
+.quote{margin-top:36px;padding:34px 44px;display:flex;align-items:center;gap:30px}
+.quote .qm{flex-shrink:0;width:66px;height:66px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(140deg,#0ea5e9,#8b5cf6);box-shadow:0 0 40px rgba(139,92,246,.5)}
+.quote .qm svg{width:32px;height:32px;color:#fff}
+.quote p{font:500 25px/1.6 var(--hd);color:var(--ink)}
+.quote p em{font-style:normal;color:#a5f3fc}
+
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition-duration:.01ms !important}}
+</style>
+</head>
+<body>
+
+<div class="ambient"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="gridlines"></div></div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#34d399"/></linearGradient>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></g></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></g></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></g></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></g></symbol>
+    <symbol id="i-cut" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h6"/></g></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></g></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 5h16v11H9l-5 4z"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></g></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5" stroke-linecap="round"/></g></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5v.01"/></g></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></g></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path fill="currentColor" d="M9.5 6C6.5 7 4.5 9.6 4.5 13v5h6v-6h-3c0-2 1.2-3.6 3-4.3zm9 0c-3 1-5 3.6-5 7v5h6v-6h-3c0-2 1.2-3.6 3-4.3z"/></symbol>
+  </defs>
+</svg>
+
+<div class="stage" id="stage">
+
+<!-- =============== SLIDE 1 =============== -->
+<section class="slide" data-title="เปิดเรื่อง">
+  <div class="s1">
+    <div>
+      <div class="badge glass" data-r style="--d:0"><span class="pulse"></span>Workshop 03 · AI สร้างสื่อและงานนำเสนอสำหรับนักศึกษา</div>
+      <h1 data-r style="--d:1">เปลี่ยนชีทเรียนกองโต<br>ให้เป็นสไลด์ที่สื่อสารเป็น<br><span class="grad">ด้วยพลัง AI</span></h1>
+      <div class="points">
+        <div class="point glass" data-r style="--d:3">
+          <div class="ic tint-r"><svg><use href="#i-doc"/></svg></div>
+          <div><b>ปัญหาเดิมที่เจอบ่อย</b><span>มีเนื้อหารายวิชาครบ แต่ใส่ตัวหนังสือเต็มหน้าสไลด์จนผู้ฟังอ่านไม่ทัน</span></div>
+        </div>
+        <div class="point glass" data-r style="--d:4">
+          <div class="ic tint-c"><svg><use href="#i-spark"/></svg></div>
+          <div><b>AI คือผู้ช่วยเริ่มงาน</b><span>ช่วยวิเคราะห์เนื้อหา จัดโครงเรื่อง และย่อสาระให้กระชับ</span></div>
+        </div>
+        <div class="point glass" data-r style="--d:5">
+          <div class="ic tint-e"><svg><use href="#i-target"/></svg></div>
+          <div><b>เป้าหมายวันนี้</b><span>สไลด์ฉบับใช้งานได้จริง โดยเราเป็นผู้ตัดสินใจและตรวจสอบงานเอง</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="flow glass" data-r style="--d:2">
+        <div class="pdf">
+          <div class="pg"></div><div class="pg"></div>
+          <div class="pg"><span class="tag">PDF</span><div class="ln"></div><div class="ln" style="width:85%"></div><div class="ln"></div><div class="ln" style="width:70%"></div><div class="ln"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:60%"></div></div>
+        </div>
+        <div class="wire"></div>
+        <div class="core"><span>AI</span></div>
+        <div class="wire w2"></div>
+        <div class="mini"><div class="t"></div><div class="ics"><i></i><i></i><i></i></div></div>
+        <div class="cap" style="left:58px">Raw content</div>
+        <div class="cap" style="left:50%;transform:translateX(-50%)">Analyze</div>
+        <div class="cap" style="right:70px">Ready slide</div>
+      </div>
+      <div class="stats">
+        <div class="stat glass" data-r style="--d:6"><div class="n grad" data-count="3" data-pad="2">00</div><div class="l">หัวข้อปฏิบัติการที่ 3</div></div>
+        <div class="stat glass" data-r style="--d:7"><div class="n grad" data-count="6" data-pad="2">00</div><div class="l">สไลด์ เส้นเรื่องเดียว</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="note">สวัสดีครับทุกคน เคยเป็นเหมือนกันไหม เวลาอาจารย์สั่งพรีเซนต์งาน เรามีไฟล์ PDF หรือชีทเรียนเยอะมาก แต่พอทำสไลด์จริงกลับคัดลอกข้อความทั้งหมดมาวางจนเต็มจอ วันนี้ในหัวข้อที่ 3 เราจะมาดูวิธีใช้ AI เป็นผู้ช่วยเปลี่ยนข้อมูลดิบจากรายวิชาให้กลายเป็นสไลด์ที่สะอาด สื่อสารง่าย และนำไปพรีเซนต์ได้จริงครับ</div>
+</section>
+
+<!-- =============== SLIDE 2 =============== -->
+<section class="slide" data-title="สไลด์ที่ดี">
+  <div class="head">
+    <div>
+      <div class="kicker" data-r style="--d:0">02 · Slide Purpose</div>
+      <h2 data-r style="--d:1">สไลด์ที่ดี ไม่ใช่สคริปต์อ่าน<br><span class="grad">แต่คือตัวช่วยเล่าเรื่อง</span></h2>
+    </div>
+    <div class="stats">
+      <div class="stat glass" data-r style="--d:2"><div class="n grad" data-count="5">0</div><div class="l">หน้าที่หลัก<br>ของสไลด์ที่ดี</div></div>
+      <div class="stat glass" data-r style="--d:3"><div class="n grad" data-count="1">0</div><div class="l">ประเด็นหลัก<br>ต่อหนึ่งสไลด์</div></div>
+    </div>
+  </div>
+  <div class="body">
+    <div class="s2">
+      <div class="cmp bad glass" data-r style="--d:3">
+        <span class="chip tint-r"><svg><use href="#i-x"/></svg>สไลด์ข้อมูลล้น</span>
+        <div class="frame">
+          <div class="ln" style="width:55%;height:10px;margin-bottom:12px;background:rgba(255,255,255,.35)"></div>
+          <div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln" style="width:60%"></div>
+        </div>
+        <div class="verdict">
+          <div><svg style="color:var(--rose)"><use href="#i-x"/></svg>ใส่ข้อมูลทุกอย่างลงในสไลด์</div>
+          <div><svg style="color:var(--rose)"><use href="#i-x"/></svg>ผู้ฟังต้องเลือกระหว่างอ่านกับฟัง</div>
+          <div><svg style="color:var(--rose)"><use href="#i-x"/></svg>สไลด์ทำหน้าที่แทนผู้พูด</div>
+        </div>
+      </div>
+      <div class="cmp good glass" data-r style="--d:4">
+        <span class="chip tint-e"><svg><use href="#i-check"/></svg>สไลด์ที่สื่อสารเป็น</span>
+        <div class="frame"><div class="t"></div><div class="ics"><i></i><i></i><i></i></div></div>
+        <div class="verdict">
+          <div><svg style="color:var(--emerald)"><use href="#i-check"/></svg>หนึ่งประเด็นหลักที่ชัดเจน</div>
+          <div><svg style="color:var(--emerald)"><use href="#i-check"/></svg>ภาพและตัวเลขช่วยอธิบาย</div>
+          <div><svg style="color:var(--emerald)"><use href="#i-check"/></svg>ผู้พูดเป็นคนเล่ารายละเอียด</div>
+        </div>
+      </div>
+      <div class="list5 glass" data-r style="--d:5">
+        <h3>5 หน้าที่ของสไลด์ที่ดี</h3>
+        <div class="li"><div class="no">1</div><div><b>เข้าใจสาระได้เร็ว</b><span>ผู้ฟังจับใจความสำคัญของหน้านั้นได้ทันที</span></div></div>
+        <div class="li"><div class="no">2</div><div><b>ประเด็นหลักชัดเจน</b><span>ไม่ใส่ข้อมูลทุกอย่างลงในสไลด์</span></div></div>
+        <div class="li"><div class="no">3</div><div><b>เล่าด้วยภาพและตัวเลข</b><span>ใช้ภาพ แผนภาพ ตัวเลข และตัวอย่างช่วยอธิบาย</span></div></div>
+        <div class="li"><div class="no">4</div><div><b>ลำดับเรื่องต่อเนื่อง</b><span>ผู้ฟังติดตามได้ตั้งแต่ต้นจนจบ</span></div></div>
+        <div class="li"><div class="no">5</div><div><b>หนุนการพูดของผู้นำเสนอ</b><span>สนับสนุนผู้พูด ไม่ใช่ทำหน้าที่แทนทั้งหมด</span></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="note">ก่อนจะไปใช้ AI เราต้องเข้าใจเป้าหมายของสไลด์ก่อนครับ ตามหลักการเรียนรู้ด้วยสื่อประสมของ Richard Mayer สมองผู้ฟังรับภาพและเสียงคนละช่องทางและมีความจุจำกัด ถ้าเราใส่ตัวหนังสือยาวแล้วพูดไปด้วย ผู้ฟังจะอ่านและฟังได้ไม่ทัน สไลด์ที่ดีจึงมีหน้าที่ 5 อย่าง คือ ย่อยให้ไว มีประเด็นชัด ใช้ภาพช่วยเล่า เรียงเรื่องต่อเนื่อง และสนับสนุนเสียงพูดของเราครับ</div>
+</section>
+
+<!-- =============== SLIDE 3 =============== -->
+<section class="slide" data-title="AI Workflow">
+  <div class="head">
+    <div>
+      <div class="kicker" data-r style="--d:0">03 · AI Workflow</div>
+      <h2 data-r style="--d:1">7 ขั้นตอนเปลี่ยนไฟล์เรียนเป็นสไลด์<br><span class="grad">ด้วย AI ผู้ช่วยอัจฉริยะ</span></h2>
+    </div>
+    <div class="stats">
+      <div class="stat glass" data-r style="--d:2"><div class="n grad" data-count="6">0</div><div class="l">บทบาทที่ AI<br>ช่วยงานนำเสนอ</div></div>
+      <div class="stat glass" data-r style="--d:3"><div class="n grad" data-count="7">0</div><div class="l">ขั้นตอนจาก<br>ข้อมูลดิบสู่สไลด์</div></div>
+    </div>
+  </div>
+  <div class="body center" style="margin-top:20px">
+    <div class="roles" data-r style="--d:3">
+      <span class="lbl">AI ช่วยได้</span>
+      <span class="role glass"><svg><use href="#i-search"/></svg>วิเคราะห์เนื้อหา</span>
+      <span class="role glass"><svg><use href="#i-layers"/></svg>จัดโครงเรื่องและลำดับสไลด์</span>
+      <span class="role glass"><svg><use href="#i-cut"/></svg>ย่อข้อความให้กระชับ</span>
+      <span class="role glass"><svg><use href="#i-image"/></svg>เสนอภาพหรือแผนภาพ</span>
+      <span class="role glass"><svg><use href="#i-chat"/></svg>ปรับภาษาให้เหมาะกับผู้ฟัง</span>
+      <span class="role glass"><svg><use href="#i-link"/></svg>ตรวจความต่อเนื่องของเรื่อง</span>
+    </div>
+    <div class="pipe" id="pipe" data-r style="--d:4">
+      <div class="rail"><i id="rail"></i></div>
+      <button class="step"><span class="dot">1</span><span class="nm">เตรียมเนื้อหา</span></button>
+      <button class="step"><span class="dot">2</span><span class="nm">แปลงไฟล์</span></button>
+      <button class="step"><span class="dot">3</span><span class="nm">นำเข้า AI</span></button>
+      <button class="step"><span class="dot">4</span><span class="nm">ร่างโครงเรื่อง</span></button>
+      <button class="step"><span class="hm">คนตรวจ</span><span class="dot">5</span><span class="nm">ตรวจแก้เป้าหมาย</span></button>
+      <button class="step"><span class="dot">6</span><span class="nm">ออกแบบสไลด์</span></button>
+      <button class="step"><span class="hm">คนตรวจ</span><span class="dot">7</span><span class="nm">ตรวจข้อมูลและอ้างอิง</span></button>
+    </div>
+    <div class="s3low">
+      <div class="detail glass" data-r style="--d:5">
+        <div class="big" id="dBig">1</div>
+        <div id="dTxt"><h3>เตรียมเนื้อหา</h3><p>เตรียมเนื้อหาจริงจากรายวิชาหรือหัวข้อที่ได้รับ</p></div>
+      </div>
+      <div class="grp glass" data-r style="--d:6">
+        <div class="range">ขั้น 1 – 4</div>
+        <h3>เตรียมและป้อนข้อมูล</h3>
+        <p>เตรียมเนื้อหาจริง แปลงไฟล์ ส่งเข้า AI เพื่อสกัดสาระและร่างโครงเรื่อง</p>
+      </div>
+      <div class="grp g2 glass" data-r style="--d:7">
+        <div class="range">ขั้น 5 – 7</div>
+        <h3>คัดกรองและผลิตจริง</h3>
+        <p>ตรวจแก้โครงเรื่องให้ตรงเป้าหมาย ออกแบบสไลด์ และตรวจการอ้างอิงก่อนใช้</p>
+      </div>
+    </div>
+  </div>
+  <div class="note">เวลาใช้งานจริง อย่าสั่ง AI แค่ว่าช่วยทำสไลด์เรื่องนี้ให้หน่อย เพราะจะได้เนื้อหาที่ลอยและไม่ตรงกับสิ่งที่อาจารย์สอน ให้ทำตาม 7 ขั้นตอนนี้ครับ เริ่มจากเอาไฟล์เนื้อหาจริงของเราแปลงให้ AI อ่านได้ ให้ AI ช่วยทำ 6 บทบาทตั้งแต่วิเคราะห์จนถึงตรวจความต่อเนื่อง จากนั้นขั้นที่สำคัญมากคือขั้นที่ 5 และ 7 ซึ่งเราต้องตรวจแก้โครงเรื่องและความถูกต้องเองก่อนนำไปใช้จริงครับ (คลิกที่แต่ละขั้นเพื่อดูรายละเอียด)</div>
+</section>
+
+<!-- =============== SLIDE 4 =============== -->
+<section class="slide" data-title="หลักออกแบบ">
+  <div class="head">
+    <div>
+      <div class="kicker" data-r style="--d:0">04 · Design &amp; Visuals</div>
+      <h2 data-r style="--d:1">ออกแบบให้อ่านชัดจากท้ายห้อง<br><span class="grad">และใช้ภาพเพื่ออธิบาย</span></h2>
+    </div>
+    <div class="stats">
+      <div class="stat glass" data-r style="--d:2"><div class="n grad" data-count="6">0</div><div class="l">หลักออกแบบ<br>สไลด์สื่อสารง่าย</div></div>
+      <div class="stat glass" data-r style="--d:3"><div class="n grad" data-count="5">0</div><div class="l">แนวทาง<br>เลือกภาพให้ตรงเรื่อง</div></div>
+    </div>
+  </div>
+  <div class="body">
+    <div class="bento">
+      <div class="bx glass" data-r style="--d:3">
+        <div class="vis v1"><div class="one">1</div><div class="sub">สไลด์ = 1 ประเด็นหลัก</div></div>
+        <div class="tx"><div class="tg">Focus</div><h3>คุมโฟกัสและข้อความ</h3><p>หนึ่งสไลด์มีประเด็นหลักที่ชัดเจน ใช้ข้อความเท่าที่จำเป็น และเว้นพื้นที่ว่างให้สายตาได้พัก</p></div>
+      </div>
+      <div class="bx glass" data-r style="--d:4">
+        <div class="vis v2"><svg class="eye"><use href="#i-eye"/></svg><div class="a">หัวข้อหลัก</div><div class="b">ประเด็นสนับสนุน</div><div class="c">รายละเอียดประกอบ</div></div>
+        <div class="tx"><div class="tg">Hierarchy</div><h3>ลำดับสายตาและระยะมอง</h3><p>แยกความสำคัญด้วยขนาดตัวอักษรและตำแหน่ง และคำนึงถึงระยะมองเห็นเมื่อฉายบนจอ</p></div>
+      </div>
+      <div class="bx glass" data-r style="--d:5">
+        <div class="vis v3">
+          <div class="side ok">
+            <div class="hub"><svg viewBox="0 0 110 110"><path d="M12 12L55 55M98 12L55 55M12 98L55 55M98 98L55 55" stroke="rgba(110,231,183,.5)" stroke-width="2"/></svg><i class="c"></i><i></i><i></i><i></i><i></i></div>
+            <span class="mk">ช่วยอธิบาย</span>
+          </div>
+          <div class="side no">
+            <div class="clutter"><i style="left:4px;top:8px;width:44px;height:30px"></i><i style="left:56px;top:2px;width:50px;height:40px;transform:rotate(8deg)"></i><i style="left:14px;top:52px;width:36px;height:50px;transform:rotate(-10deg)"></i><i style="left:60px;top:58px;width:42px;height:42px;border-radius:50%"></i></div>
+            <span class="mk">เติมพื้นที่</span>
+          </div>
+        </div>
+        <div class="tx"><div class="tg">Meaningful Visuals</div><h3>ภาพต้องมีหน้าที่</h3><p>ใช้ไอคอน แผนภาพ และภาพประกอบช่วยแบ่งข้อมูลที่ซับซ้อน หลีกเลี่ยงภาพตกแต่งที่ไม่ช่วยให้เข้าใจ</p></div>
+      </div>
+      <div class="bx glass" data-r style="--d:6">
+        <div class="vis v4">
+          <div class="sw"><i style="background:#38bdf8;color:#38bdf8"></i><i style="background:#818cf8;color:#818cf8"></i><i style="background:#c084fc;color:#c084fc"></i><i style="background:#eef2ff;color:#eef2ff"></i></div>
+          <div class="audit">
+            <div><svg><use href="#i-check"/></svg>ตรวจข้อความในภาพที่ AI สร้าง</div>
+            <div><svg><use href="#i-check"/></svg>ใช้ภาพที่มีสิทธิ์นำมาใช้</div>
+          </div>
+        </div>
+        <div class="tx"><div class="tg">Consistency</div><h3>ธีมสม่ำเสมอ ภาพถูกต้อง</h3><p>เลือกสีและรูปแบบให้สม่ำเสมอทั้งชุด ตรวจรายละเอียดในภาพที่ AI สร้าง และใช้ภาพที่มีสิทธิ์ถูกต้อง</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="note">ต่อให้เนื้อหาดีแค่ไหน ถ้าตัวหนังสือเล็กจนเพื่อนหลังห้องอ่านไม่ออก หรือใส่รูปตกแต่งที่ไม่เกี่ยวกับเรื่อง ก็จะดึงความสนใจผู้ฟังไปหมดครับ ให้จำหลัก 6 ข้อในการจัดหน้า และ 5 ข้อในการเลือกภาพ คือ หนึ่งหน้าเน้นเรื่องเดียว จัดลำดับสายตาให้ชัด ใช้ภาพหรือแผนภาพอธิบายสิ่งที่ซับซ้อน คุมสีให้เป็นชุดเดียวกัน และอย่าลืมเช็กตัวหนังสือกับสิทธิ์ของภาพที่ AI สร้างขึ้นด้วยครับ</div>
+</section>
+
+<!-- =============== SLIDE 5 =============== -->
+<section class="slide" data-title="ตรวจก่อนนำเสนอ">
+  <div class="head">
+    <div>
+      <div class="kicker" data-r style="--d:0">05 · Human Check</div>
+      <h2 data-r style="--d:1">AI ช่วยออกแบบได้ แต่คนพรีเซนต์<br><span class="grad">ต้องตรวจ 6 จุดก่อนขึ้นเวที</span></h2>
+    </div>
+  </div>
+  <div class="body" style="margin-top:36px">
+    <div class="s5">
+      <div class="check glass" data-r style="--d:2">
+        <div class="top">
+          <div><h3>เช็กลิสต์ก่อนนำเสนอ</h3><p>คลิกเพื่อติ๊กทีละข้อระหว่างสาธิต</p></div>
+          <div class="ring"><svg viewBox="0 0 104 104"><circle class="bg" cx="52" cy="52" r="45"/><circle class="fg" id="ringFg" cx="52" cy="52" r="45"/></svg><div class="v"><span><span id="ringV">0</span>/<span data-count="6">0</span></span></div></div>
+        </div>
+        <button class="ci"><span class="bx2"><svg><use href="#i-check"/></svg></span><span>หัวข้อและประเด็นหลักชัดเจน</span></button>
+        <button class="ci"><span class="bx2"><svg><use href="#i-check"/></svg></span><span>เนื้อหาสอดคล้องกับข้อมูลต้นทาง</span></button>
+        <button class="ci"><span class="bx2"><svg><use href="#i-check"/></svg></span><span>สไลด์อ่านง่ายจากระยะไกล</span></button>
+        <button class="ci"><span class="bx2"><svg><use href="#i-check"/></svg></span><span>ภาพช่วยให้เข้าใจเนื้อหา</span></button>
+        <button class="ci"><span class="bx2"><svg><use href="#i-check"/></svg></span><span>ไม่มีข้อมูลหรือภาพที่ AI สร้างผิด</span></button>
+        <button class="ci"><span class="bx2"><svg><use href="#i-check"/></svg></span><span>อธิบายได้โดยไม่ต้องอ่านสไลด์ทั้งหมด</span></button>
+      </div>
+      <div class="rcol">
+        <div class="task glass" data-r style="--d:3">
+          <div class="tg">Workshop Task</div>
+          <h3>เลือกหัวข้อจากไฟล์ที่วิทยากรเตรียมให้ แล้วใช้ AI วิเคราะห์และจัดโครงสร้างให้เหมาะกับกลุ่มผู้ฟัง</h3>
+          <div class="chain">
+            <span>เนื้อหาจริง</span><svg><use href="#i-arrow"/></svg>
+            <span>AI วิเคราะห์</span><svg><use href="#i-arrow"/></svg>
+            <span>จัดโครงเรื่อง</span><svg><use href="#i-arrow"/></svg>
+            <span>ออกแบบสไลด์</span><svg><use href="#i-arrow"/></svg>
+            <span>ตรวจสอบ</span><svg><use href="#i-arrow"/></svg>
+            <span class="end">พร้อมใช้</span>
+          </div>
+        </div>
+        <div class="r2">
+          <div class="warn glass" data-r style="--d:4">
+            <div class="mic tint-a"><svg><use href="#i-alert"/></svg></div>
+            <h4>AI และเอกสารฝึกหัด ไม่ใช่แหล่งอ้างอิงวิชาการ</h4>
+            <p>หากนำไปใช้ในงานจริง ต้องตรวจสอบกับแหล่งข้อมูลต้นฉบับที่น่าเชื่อถือก่อนเสมอ</p>
+          </div>
+          <div class="wpm glass" data-r style="--d:5">
+            <div class="mic tint-v"><svg><use href="#i-mic"/></svg></div>
+            <div class="n grad" data-count="130">0</div>
+            <div class="u">คำต่อนาที</div>
+            <p>จังหวะซ้อมพูดนำเสนอที่แนะนำ อ้างอิงจากแนวปฏิบัติออนไลน์</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="note">สิ่งสำคัญที่สุดที่อยากฝากไว้คือ AI เป็นเพียงเครื่องมือเริ่มต้นครับ สไลด์ที่ดีไม่ได้วัดแค่ความสวยงาม แต่วัดที่ความถูกต้องและความเข้าใจของผู้พูด ก่อนขึ้นพรีเซนต์ทุกครั้งให้เช็ก 6 ข้อนี้ ทั้งความตรงกับต้นฉบับ ความอ่านง่าย ความผิดพลาดในภาพ AI และการซ้อมพูดโดยไม่อ่านโพย และถ้าจะใช้อ้างอิงในงานวิชาการจริง ต้องตรวจกลับไปที่แหล่งข้อมูลต้นฉบับเสมอ จากนั้นเข้าสู่โจทย์ Workshop ได้เลยครับ (คลิกติ๊กเช็กลิสต์ไปพร้อมกับการอธิบาย)</div>
+</section>
+
+<!-- =============== SLIDE 6 =============== -->
+<section class="slide" data-title="สรุป">
+  <div class="head">
+    <div>
+      <div class="kicker" data-r style="--d:0">06 · Takeaways</div>
+      <h2 data-r style="--d:1">สรุป 3 แนวทางนำ AI ไปสร้าง<br><span class="grad">งานนำเสนอให้โดดเด่นทันที</span></h2>
+    </div>
+    <div class="stats">
+      <div class="stat glass" data-r style="--d:2"><div class="n grad" data-count="3">0</div><div class="l">ประเด็นที่นำไปใช้<br>ได้ทันที</div></div>
+      <div class="stat glass" data-r style="--d:3"><div class="n grad" data-count="100" data-suffix="%">0%</div><div class="l">ผู้นำเสนอรับผิดชอบ<br>ความถูกต้อง</div></div>
+    </div>
+  </div>
+  <div class="body center" style="margin-top:20px">
+    <div class="pillars">
+      <div class="pl glass" data-r style="--d:3">
+        <div class="glow" style="background:#0ea5e9"></div>
+        <div class="no grad">01</div>
+        <div class="ic tint-c"><svg><use href="#i-doc"/></svg></div>
+        <h3>เริ่มจากข้อมูลจริง ก่อนสั่ง AI</h3>
+        <p>ใช้เอกสารรายวิชาหรือแหล่งข้อมูลที่เชื่อถือได้เป็นต้นทางเสมอ เพื่อลดความคลาดเคลื่อนของเนื้อหา</p>
+      </div>
+      <div class="pl glass" data-r style="--d:4">
+        <div class="glow" style="background:#6366f1"></div>
+        <div class="no grad">02</div>
+        <div class="ic tint-i"><svg><use href="#i-mic"/></svg></div>
+        <h3>ให้สไลด์เสริมการพูด</h3>
+        <p>หนึ่งสไลด์หนึ่งประเด็น ใช้ข้อความเท่าที่จำเป็น และใช้ภาพหรือแผนภาพช่วยให้ผู้ฟังเข้าใจเร็ว</p>
+      </div>
+      <div class="pl glass" data-r style="--d:5">
+        <div class="glow" style="background:#a855f7"></div>
+        <div class="no grad">03</div>
+        <div class="ic tint-v"><svg><use href="#i-shield"/></svg></div>
+        <h3>มนุษย์คือผู้ตรวจขั้นสุดท้าย</h3>
+        <p>ใช้ AI เร่งการร่างและจัดโครงเรื่อง แต่ต้องตรวจข้อมูล ภาพ และการอ้างอิงทุกครั้งก่อนนำเสนอ</p>
+      </div>
+    </div>
+    <div class="quote glass" data-r style="--d:6">
+      <div class="qm"><svg><use href="#i-quote"/></svg></div>
+      <p>AI ช่วยให้เริ่มต้นงานนำเสนอได้เร็วขึ้น แต่งานนำเสนอที่ดีไม่ได้วัดจากความสวยของสไลด์เพียงอย่างเดียว <em>ต้องมีเนื้อหาที่ถูกต้อง โครงเรื่องที่ชัดเจน และการสื่อสารที่เหมาะกับผู้ฟัง</em></p>
+    </div>
+  </div>
+  <div class="note">ก่อนแยกย้ายไปลงมือทำ Workshop ขอสรุป 3 เรื่องหลักให้จำง่ายและนำไปใช้ได้ทันทีครับ หนึ่ง เริ่มจากข้อมูลจริงเสมอ สอง ให้สไลด์ทำหน้าที่เสริมการพูด ไม่ใช่แย่งซีนด้วยตัวหนังสือแน่นเต็มจอ และสาม ให้ AI ช่วยสร้างความเร็ว แต่เราต้องเป็นคนตรวจคุณภาพขั้นสุดท้ายครับ พร้อมแล้วมาเริ่มลงมือทำโจทย์ Workshop กันเลยครับ</div>
+</section>
+
+<!-- Chrome (inside the 16:9 stage) -->
+<div class="watermark">Design: Mr. Natthapon Janklan / ณัฐพล จันทรกลั่น</div>
+<div class="dots" id="dots"></div>
+<div class="controls">
+  <div class="count"><b id="cNow">01</b> / <span id="cAll">06</span></div>
+  <button class="btn" id="bPrev" title="ก่อนหน้า (ลูกศรซ้าย)"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="btn" id="bNext" title="ถัดไป (ลูกศรขวา)"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg></button>
+  <button class="btn" id="bNote" title="Speaker Note (N)"><svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M5 4h14v16H5z"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/></g></svg></button>
+  <button class="btn" id="bFull" title="เต็มจอ (F)"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+</div>
+<div class="progress"><i id="prog"></i></div>
+</div>
+
+<div class="notes" id="notes"><h4>Speaker Note <span id="nTitle"></span></h4><p id="nText"></p></div>
+<div class="hint" id="hint"><kbd>←</kbd><kbd>→</kbd> เปลี่ยนสไลด์ · <kbd>N</kbd> Speaker Note · <kbd>F</kbd> เต็มจอ</div>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const slides = [...document.querySelectorAll('.slide')];
+  const pad = (n, p) => String(n).padStart(p || 0, '0');
+  let cur = -1;
+
+  const fit = () => {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `translate(-50%,-50%) scale(${s})`;
+  };
+  addEventListener('resize', fit); fit();
+
+  const dots = document.getElementById('dots');
+  slides.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.title = s.dataset.title;
+    b.onclick = () => go(i);
+    dots.appendChild(b);
+  });
+  document.getElementById('cAll').textContent = pad(slides.length, 2);
+
+  /* animated counters */
+  const timers = new WeakMap();
+  function resetCounters(slide) {
+    slide.querySelectorAll('[data-count]').forEach(el => {
+      cancelAnimationFrame(timers.get(el));
+      el.textContent = pad(0, +el.dataset.pad) + (el.dataset.suffix || '');
+    });
+  }
+  function runCounters(slide) {
+    slide.querySelectorAll('[data-count]').forEach(el => {
+      const target = +el.dataset.count, p = +el.dataset.pad, suf = el.dataset.suffix || '';
+      const host = el.closest('[data-r]');
+      const d = host ? parseFloat(host.style.getPropertyValue('--d')) || 0 : 0;
+      const delay = d * 90 + 380, dur = 1500;
+      let start = null;
+      const tick = t => {
+        if (start === null) start = t + delay;
+        const k = Math.min(1, Math.max(0, (t - start) / dur));
+        const e = 1 - Math.pow(1 - k, 4);
+        el.textContent = pad(Math.round(target * e), p) + suf;
+        if (k < 1) timers.set(el, requestAnimationFrame(tick));
+      };
+      timers.set(el, requestAnimationFrame(tick));
+    });
+  }
+
+  /* slide 3 pipeline */
+  const pipe = document.getElementById('pipe');
+  const steps = [...pipe.querySelectorAll('.step')];
+  const info = [
+    ['เตรียมเนื้อหา', 'เตรียมเนื้อหาจริงจากรายวิชาหรือหัวข้อที่ได้รับ'],
+    ['แปลงไฟล์', 'บันทึกหรือแปลงไฟล์ให้อยู่ในรูปแบบที่เครื่องมือรองรับ'],
+    ['นำเข้า AI', 'นำไฟล์เข้าเครื่องมือ AI ที่รองรับการวิเคราะห์เอกสาร'],
+    ['ร่างโครงเรื่อง', 'ให้ AI วิเคราะห์สาระสำคัญและเสนอโครงเรื่อง'],
+    ['ตรวจแก้เป้าหมาย', 'ตรวจสอบโครงเรื่องและแก้ไขให้ตรงกับเป้าหมาย จุดนี้คนต้องตัดสินใจเอง'],
+    ['ออกแบบสไลด์', 'นำโครงเรื่องไปสร้างและออกแบบสไลด์'],
+    ['ตรวจข้อมูลและอ้างอิง', 'ตรวจความถูกต้องของข้อมูล ภาพ และการอ้างอิงก่อนใช้งาน']
+  ];
+  const dBig = document.getElementById('dBig'), dTxt = document.getElementById('dTxt'), rail = document.getElementById('rail');
+  function pick(i) {
+    steps.forEach((s, k) => { s.classList.toggle('on', k === i); s.classList.toggle('done', k < i); });
+    rail.style.width = (i / (steps.length - 1) * 100) + '%';
+    dBig.textContent = i + 1;
+    dTxt.innerHTML = `<div class="fade"><h3>${info[i][0]}</h3><p>${info[i][1]}</p></div>`;
+  }
+  let auto = null, si = 0;
+  function stopAuto() { clearInterval(auto); auto = null; }
+  function startAuto() { stopAuto(); si = 0; pick(0); auto = setInterval(() => { si = (si + 1) % steps.length; pick(si); }, 2800); }
+  steps.forEach((s, i) => s.addEventListener('click', e => { e.stopPropagation(); stopAuto(); pick(i); }));
+  pick(0);
+
+  /* slide 5 checklist */
+  const items = [...document.querySelectorAll('.ci')];
+  const ringFg = document.getElementById('ringFg'), ringV = document.getElementById('ringV');
+  const C = 2 * Math.PI * 45;
+  ringFg.style.strokeDasharray = C; ringFg.style.strokeDashoffset = C;
+  items.forEach(b => b.addEventListener('click', () => {
+    b.classList.toggle('done');
+    const n = items.filter(x => x.classList.contains('done')).length;
+    ringV.textContent = n;
+    ringFg.style.strokeDashoffset = C * (1 - n / items.length);
+  }));
+
+  /* navigation */
+  function go(n) {
+    n = Math.max(0, Math.min(slides.length - 1, n));
+    if (n === cur) return;
+    const old = slides[cur];
+    slides.forEach((s, i) => { s.classList.toggle('active', i === n); s.classList.toggle('prev', i < n); });
+    if (old) setTimeout(() => { if (!old.classList.contains('active')) resetCounters(old); }, 800);
+    cur = n;
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === n));
+    document.getElementById('cNow').textContent = pad(n + 1, 2);
+    document.getElementById('prog').style.width = ((n + 1) / slides.length * 100) + '%';
+    document.getElementById('nTitle').textContent = pad(n + 1, 2) + ' · ' + slides[n].dataset.title;
+    const note = slides[n].querySelector('.note');
+    document.getElementById('nText').textContent = note ? note.textContent : '';
+    resetCounters(slides[n]); runCounters(slides[n]);
+    history.replaceState(null, '', '#' + (n + 1));
+    if (slides[n].contains(pipe)) startAuto(); else stopAuto();
+  }
+  const next = () => go(cur + 1), prev = () => go(cur - 1);
+  document.getElementById('bNext').onclick = next;
+  document.getElementById('bPrev').onclick = prev;
+  const notes = document.getElementById('notes');
+  const toggleNotes = () => notes.classList.toggle('open');
+  document.getElementById('bNote').onclick = toggleNotes;
+  const toggleFull = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  document.getElementById('bFull').onclick = toggleFull;
+
+  addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(slides.length - 1);
+    else if (e.key.toLowerCase() === 'n') toggleNotes();
+    else if (e.key.toLowerCase() === 'f') toggleFull();
+    else if (/^[1-9]$/.test(e.key)) go(+e.key - 1);
+  });
+  let tx = null;
+  addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  addEventListener('touchend', e => {
+    if (tx === null) return;
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) (dx < 0 ? next : prev)();
+    tx = null;
+  });
+
+  const h = parseInt(location.hash.slice(1), 10);
+  requestAnimationFrame(() => go(h >= 1 && h <= slides.length ? h - 1 : 0));
+  setTimeout(() => { document.getElementById('hint').style.opacity = 0; }, 4500);
+})();
+</script>
+</body>
+</html>
